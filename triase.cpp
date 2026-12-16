@@ -9,7 +9,6 @@
 #include <ctime>
 using namespace std;
 
-// ===== 1. STRUKTUR DATA =====
 struct Pasien {
     string id, nama, keluhan, departemen = "Umum", waktuMasuk = "-";
     int umur = 0, rr = 0, bb = 0, nadi = 0, sistolik = 0, spo2 = 0, gcs = 0;
@@ -21,7 +20,7 @@ struct Pasien {
     string diagnosa = "-", asal = "-";
     bool keIGD = 0;
     string arahan = "-";
-    string resep = "-";      // resep obat untuk pasien HIJAU/KUNING yang dipulangkan
+    string resep = "-";
 };
 struct Dokter { string nama, departemen; bool tugas; };
 struct Ruangan { string kode, jenis; };
@@ -37,13 +36,10 @@ const vector<Ruangan> RUANG = {
     {"RI01","Rawat Inap"}, {"RI02","Rawat Inap"}, {"RI03","Rawat Inap"}, {"RI04","Rawat Inap"}
 };
 
-// true  = petugas memasukkan & menyelesaikan pasien IGD sendiri (Monitor Data IGD)
-// false = ruang IGD diatur otomatis berdasarkan NEWS2
 bool igdManual = true;
 
 void simpanSemua();
 
-// ===== 2. UTILITAS & INPUT AMAN =====
 string waktuSekarang() {
     time_t now = time(0);
     tm *ltm = localtime(&now);
@@ -72,7 +68,7 @@ string teks(const string &tanya) {
 }
 
 double desimal(const string &tanya, double mn, double mx) {
-    if (mn > mx) { cout << "  (tidak ada pilihan tersedia)\n"; return mn; }   // <-- baru
+    if (mn > mx) { cout << "  (tidak ada pilihan tersedia)\n"; return mn; }
     while (true) {
         string s = baris(tanya);
         replace(s.begin(), s.end(), ',', '.');
@@ -109,7 +105,6 @@ string formatID(string s) {
 
 string bacaID() { return formatID(teks("Masukkan ID Pasien: ")); }
 
-// ===== 3. SKOR NEWS2 =====
 int hitungNEWS2(const Pasien &p) {
     if (p.umur < 16 || p.hamil || (p.rr == 0 && p.nadi == 0)) return -1;
     int n = 0;
@@ -128,11 +123,9 @@ int hitungNEWS2(const Pasien &p) {
     return n;
 }
 
-// ===== 4. KLASIFIKASI WARNA =====
 void tambah(string &a, const string &t) { a += (a.empty() ? "" : "; ") + t; }
 
 void klasifikasi(Pasien &p) {
-    // simpan catatan eskalasi (jika ada) sebelum alasan ditimpa
     size_t e = p.alasan.find("Eskalasi ke IGD");
     string eskalasi = (e == string::npos) ? "" : p.alasan.substr(e);
 
@@ -204,14 +197,13 @@ void detail(const Pasien &p) {
     cout << "----------------------------------------\n";
 }
 
-// ===== 5. REGISTRASI & TANDA VITAL =====
 void inputVital(Pasien &p) {
     cout << "\n=== TANDA VITAL ===\n";
     p.rr = angka("Frekuensi napas/menit (0 = henti napas): ", 0, 80);
     p.nadi = angka("Nadi/bpm (0 = henti jantung): ", 0, 250);
     if (p.rr == 0 && p.nadi == 0) {
         p.petugas = teks("Nama petugas triase: ");
-        return; // Hemat waktu: jika sudah DOA tidak perlu tanya berat badan dll
+        return;
     }
     p.suhu = desimal("Suhu (C): ", 0, 50);
     p.bb = angka("Berat badan (kg): ", 1, 300);
@@ -244,7 +236,7 @@ string buatID() {
         if (++mx > 99999) { cout << "ID penuh (maks 99999).\n"; exit(1); }
         s = to_string(mx);
         s = string(5 - s.size(), '0') + s;
-    } while (ada(s));        // jaga-jaga bila "A00005" dan "00005" sama-sama ada
+    } while (ada(s));
     return s;
 }
 
@@ -261,9 +253,8 @@ void registrasi() {
     inputVital(p);
     klasifikasi(p);
     
-    // Pasien HITAM (DOA) langsung dicatat selesai/meninggal tanpa antre ICU
     if (p.skor == 4) {
-        p.departemen = "Forensik/Jenazah";
+        p.departemen = "Forensik";
         p.status = "Meninggal";
         riwayat.push_back(p);
         detail(p);
@@ -277,7 +268,6 @@ void registrasi() {
     detail(p);
 }
 
-// ===== 6. ANTREAN, DOKTER, RUANGAN =====
 void lihatAntrean() {
     cout << "\n0. Semua departemen\n";
     vector<string> u = semuaUnit();
@@ -340,8 +330,6 @@ bool lebihPenting(const Pasien &a, const Pasien &b) {
     return a.id.size() != b.id.size() ? a.id.size() < b.id.size() : a.id < b.id;
 }
 
-// Mode OTOMATIS saja. Mode MANUAL: petugas memakai menu Monitor Data IGD.
-// Mode OTOMATIS saja. Mode MANUAL: petugas memakai menu Monitor Data IGD.
 void kelolaIGD() {
     if (igdManual) return;
     while (true) {
@@ -476,7 +464,6 @@ void pindahKeIGD() {
     cout << "Pasien tidak ditemukan di antrean.\n";
 }
 
-// ----- Monitor & kelola data IGD -----
 void tampilMonitorIGD() {
     cout << "\n=== MONITOR RUANG IGD & OBSERVASI ===\n";
     for (string jenis : {"IGD", "Observasi"}) {
@@ -503,7 +490,6 @@ void tampilMonitorIGD() {
     if (tunggu.empty()) cout << "(tidak ada)\n";
 }
 
-// Manual: petugas memilih pasien yang menunggu, ruang, dan dokter
 void masukkanManual() {
     vector<size_t> tunggu;
     for (size_t i = 0; i < antrean.size(); i++) if (igd(antrean[i])) tunggu.push_back(i);
@@ -551,7 +537,6 @@ void masukkanManual() {
          << (c.dokter == "-" ? ", dipantau perawat" : ", " + c.dokter) << ".\n";
 }
 
-// Manual: selesaikan pasien yang ada di ruang IGD / observasi
 void selesaikanManual() {
     vector<size_t> isi;
     for (size_t i = 0; i < riwayat.size(); i++) {
@@ -573,7 +558,6 @@ void selesaikanManual() {
          << (riwayat[i].dokter == "-" ? "" : " dan " + riwayat[i].dokter) << " kini bebas.\n";
 }
 
-// Manual: pasien observasi masuk ke ruang IGD yang kosong
 void observasiKeIGD() {
     vector<size_t> obs;
     for (size_t i = 0; i < riwayat.size(); i++) if (riwayat[i].status == "Dimonitor") obs.push_back(i);
@@ -614,8 +598,6 @@ void dataIGD() {
     }
 }
 
-// ----- Resep obat & pulang (HIJAU / KUNING) -----
-// Satu obat per putaran; item dipisah " | " dan tanpa koma agar aman di CSV.
 string inputResep() {
     string hasil;
     int no = 0;
@@ -732,7 +714,7 @@ void selesai() {
 }
 
 void catatMeninggal(Pasien &p) {
-    p.departemen = "Forensik/Jenazah";
+    p.departemen = "Forensik";
     p.status = "Meninggal";
     p.arahan = "Meninggal (DOA/henti napas & jantung)";
     cout << ">> Pasien berkode HITAM. Dicatat meninggal.";
@@ -744,7 +726,6 @@ void catatMeninggal(Pasien &p) {
 void updateVital() {
     string id = bacaID();
 
-    // 1) Pasien di antrean
     for (size_t i = 0; i < antrean.size(); i++) {
         if (antrean[i].id != id || antrean[i].status != "Antrean") continue;
         Pasien &p = antrean[i];
@@ -752,7 +733,7 @@ void updateVital() {
         klasifikasi(p);
         if (p.skor == 4) {
             catatMeninggal(p);
-            Pasien c = p;                       // salin dulu sebelum erase
+            Pasien c = p;
             antrean.erase(antrean.begin() + i);
             riwayat.push_back(c);
             detail(c);
@@ -764,7 +745,6 @@ void updateVital() {
         return;
     }
 
-    // 2) Pasien aktif di riwayat
     for (auto &p : riwayat) {
         if (p.id != id || (p.status != "Ditangani" && p.status != "Dimonitor")) continue;
         inputVital(p);
@@ -802,7 +782,7 @@ void menuDokter() {
     }
         int a = angka("\n1=Ubah status tugas, 2=Tambah dokter, 0=Kembali: ", 0, 2);
     if (a == 1) {
-        if (daftarDokter.empty()) { cout << "Belum ada dokter terdaftar.\n"; return; }   // <-- baru
+        if (daftarDokter.empty()) { cout << "Belum ada dokter terdaftar.\n"; return; }
         int n = angka("No dokter: ", 1, daftarDokter.size());
         daftarDokter[n - 1].tugas = !daftarDokter[n - 1].tugas;
         cout << "Status diubah.\n";
@@ -846,7 +826,6 @@ void tampilRiwayat() {
     for (auto &p : riwayat) detail(p);
 }
 
-// ===== 7. CSV =====
 void simpan(const string &file, const vector<Pasien> &v) {
     ofstream f(file);
     f << "ID,Nama,Umur,Keluhan,Departemen,RR,Suhu,BB,Nadi,Sistolik,SpO2,GCS,Pendarahan,Hamil,Oksigen,Bingung,Skala2,Kode,Skor,Alasan,NEWS2,Status,Petugas,Perawat,Dokter,Ruangan,Diagnosa,Asal,KeIGD,Arahan,WaktuMasuk,Resep\n";
@@ -874,7 +853,7 @@ vector<string> pecah(string s) {
     if (!s.empty() && s.back() == '\r') s.pop_back();
     vector<string> k; string x; stringstream ss(s);
     while (getline(ss, x, ',')) k.push_back(x);
-    if (!s.empty() && s.back() == ',') k.push_back("");   // kolom terakhir kosong
+    if (!s.empty() && s.back() == ',') k.push_back("");
     return k;
 }
 
@@ -882,7 +861,7 @@ void muat(const string &file, vector<Pasien> &v) {
     ifstream f(file);
     string s;
     while (getline(f, s)) {
-        if (s.rfind("ID,Nama,", 0) == 0) continue; // Lewati baris header CSV
+        if (s.rfind("ID,Nama,", 0) == 0) continue;
         vector<string> k = pecah(s);
         Pasien p;
         try {
@@ -934,7 +913,6 @@ void muatDokter() {
     }
 }
 
-// ===== 8. PROGRAM UTAMA =====
 int main() {
     muat("antrean_igd.csv", antrean);
     muat("riwayat_igd.csv", riwayat);
@@ -949,8 +927,6 @@ int main() {
         void (*aksi[])() = {registrasi, lihatAntrean, panggil, updateVital, cari,
                         tampilRiwayat, selesai, menuDokter, lihatRuangan, statistik, rujuk, pindahKeIGD, dataIGD, arahanDokter, resepPulang};
 
-    // 1 = menu mengubah data (jalankan isiOtomatis + simpan), 0 = hanya melihat data
-    // Urutan harus sama persis dengan aksi[] di atas
     const bool ubahData[] = {1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1};
     while (true) {
         cout << "\n=== SISTEM MANAJEMEN ANTREAN IGD ===\n"
